@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+html_content = """<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>霓虹字母雨大作戰｜全螢幕城市探索與情緒學習版</title>
+    <title>霓虹字母雨大作戰｜全螢幕城市探索與鍵盤指法版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;700;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
     <style>
@@ -75,8 +75,8 @@
     <!-- 全螢幕主容器 -->
     <div id="game-wrapper" class="fixed inset-0 z-10 w-screen h-screen flex flex-col overflow-hidden">
         
-        <!-- 右上角瀏覽器全螢幕切換按鈕（在開始與設定頁顯示） -->
-        <button id="btn-fullscreen" type="button" title="切換瀏覽器全螢幕" class="fixed top-4 right-5 z-30 px-3.5 py-1.5 rounded-lg glass-panel text-xs font-semibold text-sky-300 hover:text-white hover:border-sky-400 transition cursor-pointer flex items-center gap-1.5">
+        <!-- 右上角瀏覽器全螢幕切換按鈕 -->
+        <button id="btn-fullscreen" type="button" title="切換瀏覽器全螢幕" class="fixed top-3.5 right-4 z-30 px-3.5 py-1.5 rounded-lg glass-panel text-xs font-semibold text-sky-300 hover:text-white hover:border-sky-400 transition cursor-pointer flex items-center gap-1.5">
             <span>⛶</span>
             <span id="fullscreen-label">全螢幕模式</span>
         </button>
@@ -96,8 +96,11 @@
             <button id="btn-start" class="neon-btn px-12 py-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-lg sm:text-xl rounded-xl tracking-wider cursor-pointer">
                 開始學習之旅
             </button>
-            <div class="mt-7 text-xs sm:text-sm text-slate-400">
-                5 顆專注能量容錯保護 · 隨時按 ESC 進入正念深呼吸暫停
+            <div class="mt-8 text-xs sm:text-sm text-slate-400">
+                建議使用桌機鍵盤遊玩以獲得最佳體驗
+            </div>
+            <div class="mt-2 text-xs text-slate-500">
+                畫面下方附即時鍵盤指法指示 · 5 顆專注能量容錯 · 隨時按 ESC 進入正念深呼吸暫停
             </div>
         </div>
 
@@ -194,6 +197,31 @@
 
         const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
+        // 鍵盤排列與標準指法對照表（用於底部鍵盤指示區）
+        const KEYBOARD_ROWS = [
+            { keys: ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'], offsetRatio: 0 },
+            { keys: ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'], offsetRatio: 0.35 },
+            { keys: ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '.'], offsetRatio: 0.85 }
+        ];
+
+        const FINGER_GUIDE = {
+            'Q': '左手小指（上排）', 'A': '左手小指（基準鍵）', 'Z': '左手小指（下排）',
+            'W': '左手無名指（上排）', 'S': '左手無名指（基準鍵）', 'X': '左手無名指（下排）',
+            'E': '左手中指（上排）', 'D': '左手中指（基準鍵）', 'C': '左手中指（下排）',
+            'R': '左手食指（上排）', 'F': '左手食指（基準定位鍵）', 'V': '左手食指（下排）',
+            'T': '左手食指（上排延伸）', 'G': '左手食指（中排延伸）', 'B': '左手食指（下排延伸）',
+            'Y': '右手食指（上排延伸）', 'H': '右手食指（中排延伸）', 'N': '右手食指（下排延伸）',
+            'U': '右手食指（上排）', 'J': '右手食指（基準定位鍵）', 'M': '右手食指（下排）',
+            'I': '右手中指（上排）', 'K': '右手中指（基準鍵）',
+            'O': '右手無名指（上排）', 'L': '右手無名指（基準鍵）', '.': '右手無名指（下排標點）',
+            'P': '右手小指（上排）',
+            ' ': '雙手大拇指（空白鍵）'
+        };
+
+        // 按鍵即時互動回饋紀錄
+        const pressedKeys = {};
+        let showKeyboardGuide = true;
+
         // 全螢幕自適應畫布尺寸
         function resizeCanvas() {
             canvas.width = window.innerWidth;
@@ -240,7 +268,7 @@
                 quotes: [
                     '穩定的節奏是最棒的學習狀態，繼續保持！',
                     '專注當下每一個字母，你的手感非常流暢！',
-                    '眼睛看前方看板提示，相信手指的肌肉記憶！',
+                    '參考下方鍵盤亮燈提示，慢慢建立手指肌肉記憶！',
                     '很棒的節奏感！穩定輸出就是最好的進步。'
                 ]
             },
@@ -295,13 +323,13 @@
             return arr;
         }
 
-        // 六大教育性漸進關卡設定（保留城市名分關 + A-Z 全出現 + 正向單字與完整句子）
+        // 六大教育性漸進關卡設定
         const stages = [
             {
                 id: 1,
                 mode: 'SINGLE_BAG',
                 title: '第 1 階段｜中排基準鍵暖身',
-                hint: '學習目標：熟悉 ASDF 與 JKL 基準鍵位，建立手指盲打手感',
+                hint: '學習目標：熟悉 ASDF 與 JKL 基準鍵位，搭配下方鍵盤亮燈建立盲打手感',
                 speed: 1.05,
                 spawnRate: 88,
                 target: 14,
@@ -311,10 +339,10 @@
                 id: 2,
                 mode: 'SINGLE_AZ',
                 title: '第 2 階段｜A–Z 全鍵盤 26 字母制霸',
-                hint: '學習目標：A 到 Z 每一個字母都將依序洗牌出現，點亮下方 26 字母燈號！',
+                hint: '學習目標：A 到 Z 每一個字母都將洗牌出現，點亮全部 26 字母燈號！',
                 speed: 1.35,
                 spawnRate: 72,
-                target: 26, // 剛好 26 個不重複字母 A-Z
+                target: 26,
                 chars: ALPHABET
             },
             {
@@ -510,7 +538,6 @@
             if (config.mode === 'SINGLE_BAG') {
                 charBag = createShuffledBag(config.chars);
             } else if (config.mode === 'SINGLE_AZ') {
-                // 保證 A 到 Z 26 個字母每一個都會出現！
                 charBag = createShuffledBag(ALPHABET);
             } else if (isPhraseMode(config.mode)) {
                 config.items.sort(() => Math.random() - 0.5);
@@ -526,7 +553,7 @@
                 return charBag.pop();
             }
             if (config.mode === 'SINGLE_AZ') {
-                if (charBag.length === 0) return null; // 所有 26 個字母皆已派出
+                if (charBag.length === 0) return null;
                 return charBag.pop();
             }
             return 'A';
@@ -553,6 +580,22 @@
             return 118;
         }
 
+        // 計算底部鍵盤指示區的位置與尺寸
+        function getKeyboardMetrics() {
+            if (!showKeyboardGuide) {
+                return { visible: false, top: canvas.height - 20, height: 0 };
+            }
+            const height = Math.min(188, Math.max(148, Math.floor(canvas.height * 0.25)));
+            const top = canvas.height - height - 10;
+            return { visible: true, top, height };
+        }
+
+        // 字母落地判定線（自動位於底部鍵盤指示區上方）
+        function getFloorY() {
+            const kb = getKeyboardMetrics();
+            return kb.visible ? kb.top - 10 : canvas.height - 24;
+        }
+
         function ensureTargetLetterOnScreen() {
             const config = stages[currentStage - 1];
             if (!isPhraseMode(config.mode)) return;
@@ -572,16 +615,15 @@
                 const margin = Math.min(120, canvas.width * 0.1);
                 this.x = Math.random() * (canvas.width - margin * 2) + margin;
                 this.y = startY;
-                // 根據螢幕高度微調下落速度，讓全螢幕體驗更舒適
-                const heightScale = Math.max(0.85, canvas.height / 650);
-                this.speed = (baseSpeed + Math.random() * 0.3) * globalSpeedMultiplier * heightScale;
-                this.size = 48;
+                const heightScale = Math.max(0.8, (getFloorY() - startY) / 480);
+                this.speed = (baseSpeed + Math.random() * 0.28) * globalSpeedMultiplier * heightScale;
+                this.size = 46;
                 this.hue = Math.floor(Math.random() * 360);
             }
 
             update() {
                 this.y += this.speed;
-                this.speed += 0.00035 * globalSpeedMultiplier;
+                this.speed += 0.0003 * globalSpeedMultiplier;
             }
 
             draw(isPriorityTarget = false) {
@@ -607,7 +649,7 @@
                 }
 
                 ctx.fillStyle = isPriorityTarget ? '#fef08a' : '#ffffff';
-                ctx.font = 'bold 24px JetBrains Mono, Orbitron, sans-serif';
+                ctx.font = 'bold 23px JetBrains Mono, Orbitron, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(this.char, this.x, this.y + 1);
@@ -701,6 +743,13 @@
             }
         }
 
+        function registerKeyPressVisual(keyChar, isCorrect) {
+            pressedKeys[keyChar] = {
+                time: performance.now(),
+                correct: isCorrect
+            };
+        }
+
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 if (gameState === 'PLAYING') {
@@ -730,6 +779,7 @@
             if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key)) return;
 
             const config = stages[currentStage - 1];
+            const visualKey = (e.key === ' ' || e.code === 'Space') ? ' ' : e.key.toUpperCase();
 
             // 模式 A：單字母雨（階段 1 基準鍵 & 階段 2 A-Z 全制霸）
             if (config.mode === 'SINGLE_BAG' || config.mode === 'SINGLE_AZ') {
@@ -747,6 +797,7 @@
 
                 if (hitIndex !== -1) {
                     correctKeystrokes++;
+                    registerKeyPressVisual(visualKey, true);
                     playHitSound();
                     const hitLetter = letters[hitIndex];
                     createFirework(hitLetter.x, hitLetter.y, 34);
@@ -758,6 +809,7 @@
                     }
                     handleStageProgressAdvance();
                 } else {
+                    registerKeyPressVisual(visualKey, false);
                     playGentleMissSound();
                 }
             }
@@ -772,12 +824,14 @@
                     totalKeystrokes++;
                     if (e.key === ' ' || e.code === 'Space') {
                         correctKeystrokes++;
+                        registerKeyPressVisual(' ', true);
                         playHitSound();
                         score += 5;
                         charIndex++;
                         floatingTexts.push(new FloatingFeedback('SPACE ✓', canvas.width / 2, 225, '#34d399'));
                         ensureTargetLetterOnScreen();
                     } else {
+                        registerKeyPressVisual(visualKey, false);
                         playGentleMissSound();
                         floatingTexts.push(new FloatingFeedback('請按空白鍵 [SPACE]', canvas.width / 2, 225, '#fbbf24'));
                     }
@@ -789,6 +843,7 @@
 
                 if (key === expected.toUpperCase()) {
                     correctKeystrokes++;
+                    registerKeyPressVisual(visualKey, true);
                     playHitSound();
 
                     let hitIndex = -1;
@@ -836,6 +891,7 @@
                         ensureTargetLetterOnScreen();
                     }
                 } else {
+                    registerKeyPressVisual(visualKey, false);
                     playGentleMissSound();
                     floatingTexts.push(new FloatingFeedback(`目標字元是「${expected}」哦！`, canvas.width / 2, 225, '#f87171'));
                 }
@@ -905,7 +961,6 @@
             ctx.fill();
             ctx.stroke();
 
-            // 標籤與中文說明
             ctx.fillStyle = '#94a3b8';
             ctx.font = 'bold 13px Noto Sans TC, sans-serif';
             ctx.textAlign = 'left';
@@ -917,7 +972,6 @@
             ctx.fillStyle = config.mode === 'CITY' ? '#22d3ee' : '#38bdf8';
             ctx.fillText(item.zh, boxX + 190, boxY + 25);
 
-            // 逐字繪製目標字串
             const chars = item.text.split('');
             const isSentence = config.mode === 'SENTENCE';
             ctx.font = isSentence ? 'bold 22px JetBrains Mono, monospace' : 'bold 30px JetBrains Mono, monospace';
@@ -968,6 +1022,184 @@
             ctx.restore();
         }
 
+        // 繪製底部互動式 QWERTY 鍵盤指示區
+        function drawBottomKeyboardGuide(config) {
+            const kb = getKeyboardMetrics();
+            if (!kb.visible) return;
+
+            const panelW = Math.min(canvas.width - 32, 760);
+            const panelX = canvas.width / 2 - panelW / 2;
+            const panelY = kb.top;
+            const panelH = kb.height;
+
+            // 找出當前最優先目標按鍵與畫面上所有活躍字母
+            let primaryTarget = null;
+            const onScreenSet = new Set();
+            letters.forEach(l => onScreenSet.add(l.char));
+
+            if (isPhraseMode(config.mode)) {
+                const exp = getExpectedChar();
+                if (exp) primaryTarget = exp === ' ' ? ' ' : exp.toUpperCase();
+            } else if (letters.length > 0) {
+                // 單字母模式：找出離底部最近（y 最大）的字母作為最緊急目標
+                let lowest = letters[0];
+                for (let i = 1; i < letters.length; i++) {
+                    if (letters[i].y > lowest.y) lowest = letters[i];
+                }
+                primaryTarget = lowest.char;
+            }
+
+            ctx.save();
+            // 鍵盤區外框背景
+            ctx.fillStyle = 'rgba(10, 16, 32, 0.9)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(panelX, panelY, panelW, panelH, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            // 頂部指法提示列
+            const headerH = 26;
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 12px Noto Sans TC, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('⌨️ 鍵盤指法指示', panelX + 16, panelY + 18);
+
+            // 中央顯示當前目標按鍵與建議手指
+            ctx.textAlign = 'center';
+            if (primaryTarget !== null) {
+                const keyLabel = primaryTarget === ' ' ? 'SPACE 空白鍵' : primaryTarget;
+                const fingerText = FINGER_GUIDE[primaryTarget] || '對應按鍵';
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = 'bold 12px Noto Sans TC, sans-serif';
+                ctx.fillText(`目標按鍵：[ ${keyLabel} ]  ·  建議指法：${fingerText}`, panelX + panelW / 2 + 12, panelY + 18);
+            } else {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '12px Noto Sans TC, sans-serif';
+                ctx.fillText('雙手食指輕放 F 與 J 基準定位鍵，準備迎接字母！', panelX + panelW / 2 + 12, panelY + 18);
+            }
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#64748b';
+            ctx.font = '11px Noto Sans TC, sans-serif';
+            ctx.fillText('F / J 定位凸點', panelX + panelW - 16, panelY + 18);
+
+            // 計算按鍵尺寸（共 4 列：Q-P, A-L, Z-., SPACE）
+            const innerTop = panelY + headerH + 4;
+            const innerH = panelH - headerH - 12;
+            const rowGap = 5;
+            const keyH = Math.floor((innerH - rowGap * 3) / 4);
+            const keyGap = 6;
+            const maxCols = 10.6;
+            const keyW = Math.min(54, Math.floor((panelW - 36 - keyGap * 9) / maxCols));
+
+            const now = performance.now();
+            const homeRowKeys = new Set(['A', 'S', 'D', 'F', 'J', 'K', 'L']);
+
+            KEYBOARD_ROWS.forEach((rowObj, rIdx) => {
+                const rowY = innerTop + rIdx * (keyH + rowGap);
+                const rowWidth = rowObj.keys.length * keyW + (rowObj.keys.length - 1) * keyGap;
+                const rowStartX = panelX + panelW / 2 - rowWidth / 2 + (rowObj.offsetRatio - 0.35) * (keyW * 0.45);
+
+                rowObj.keys.forEach((kChar, kIdx) => {
+                    const kx = rowStartX + kIdx * (keyW + keyGap);
+                    let ky = rowY;
+
+                    const pressInfo = pressedKeys[kChar];
+                    const isPressed = pressInfo && (now - pressInfo.time < 170);
+                    if (isPressed) ky += 2;
+
+                    const isPrimary = (primaryTarget === kChar);
+                    const isSecondary = (!isPrimary && !isPhraseMode(config.mode) && onScreenSet.has(kChar));
+                    const isHomeKey = homeRowKeys.has(kChar);
+
+                    // 按鍵底色與外框
+                    if (isPressed) {
+                        ctx.fillStyle = pressInfo.correct ? 'rgba(16, 185, 129, 0.45)' : 'rgba(244, 63, 94, 0.45)';
+                        ctx.strokeStyle = pressInfo.correct ? '#34d399' : '#fb7185';
+                        ctx.lineWidth = 2;
+                    } else if (isPrimary) {
+                        ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+                        ctx.strokeStyle = '#fbbf24';
+                        ctx.lineWidth = 2.2;
+                        ctx.shadowColor = '#fbbf24';
+                        ctx.shadowBlur = 12;
+                    } else if (isSecondary) {
+                        ctx.fillStyle = 'rgba(14, 165, 233, 0.22)';
+                        ctx.strokeStyle = '#38bdf8';
+                        ctx.lineWidth = 1.5;
+                    } else if (isHomeKey) {
+                        ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+                        ctx.lineWidth = 1.2;
+                    } else {
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                        ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+                        ctx.lineWidth = 1;
+                    }
+
+                    ctx.beginPath();
+                    ctx.roundRect(kx, ky, keyW, keyH, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    // 按鍵文字
+                    ctx.fillStyle = isPrimary ? '#fef08a' : (isSecondary || isPressed) ? '#ffffff' : isHomeKey ? '#cbd5e1' : '#94a3b8';
+                    ctx.font = (isPrimary || isHomeKey) ? 'bold 14px JetBrains Mono, monospace' : '13px JetBrains Mono, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(kChar, kx + keyW / 2, ky + keyH / 2 - (kChar === 'F' || kChar === 'J' ? 2 : 0));
+
+                    // F 與 J 基準鍵盲打定位橫槓
+                    if (kChar === 'F' || kChar === 'J') {
+                        ctx.fillStyle = isPrimary ? '#fbbf24' : '#38bdf8';
+                        ctx.fillRect(kx + keyW / 2 - 6, ky + keyH - 5, 12, 2);
+                    }
+                });
+            });
+
+            // 第 4 列：空白鍵（SPACE）
+            const spaceY = innerTop + 3 * (keyH + rowGap);
+            const spaceW = keyW * 5.2;
+            const spaceX = panelX + panelW / 2 - spaceW / 2;
+            const spacePress = pressedKeys[' '];
+            const isSpacePressed = spacePress && (now - spacePress.time < 170);
+            const isSpaceTarget = (primaryTarget === ' ');
+            const drawSpaceY = isSpacePressed ? spaceY + 2 : spaceY;
+
+            if (isSpacePressed) {
+                ctx.fillStyle = spacePress.correct ? 'rgba(16, 185, 129, 0.45)' : 'rgba(244, 63, 94, 0.45)';
+                ctx.strokeStyle = spacePress.correct ? '#34d399' : '#fb7185';
+                ctx.lineWidth = 2;
+            } else if (isSpaceTarget) {
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2.2;
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 12;
+            } else {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+                ctx.lineWidth = 1;
+            }
+
+            ctx.beginPath();
+            ctx.roundRect(spaceX, drawSpaceY, spaceW, keyH, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = isSpaceTarget ? '#fef08a' : '#94a3b8';
+            ctx.font = isSpaceTarget ? 'bold 12px JetBrains Mono, Noto Sans TC, sans-serif' : '11px JetBrains Mono, Noto Sans TC, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('SPACE（空白鍵）', spaceX + spaceW / 2, drawSpaceY + keyH / 2);
+
+            ctx.restore();
+        }
+
         function drawHUD(config) {
             // 1. 頂部主狀態列（留出右上角全螢幕按鈕空間）
             ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
@@ -977,8 +1209,8 @@
             ctx.font = 'bold 14px Noto Sans TC, sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText(`階段 ${currentStage}/${stages.length}`, 22, 30);
-            ctx.fillText(`分數: ${score}`, 120, 30);
-            ctx.fillText(`準確率: ${getAccuracy()}%`, 225, 30);
+            ctx.fillText(`分數: ${score}`, 118, 30);
+            ctx.fillText(`準確率: ${getAccuracy()}%`, 220, 30);
 
             const progressLabel = config.mode === 'CITY'
                 ? `城市進度: ${stageProgress}/${config.target}`
@@ -987,11 +1219,11 @@
                 : config.mode === 'WORD'
                 ? `單字進度: ${stageProgress}/${config.target}`
                 : config.mode === 'SINGLE_AZ'
-                ? `A–Z 字母進度: ${stageProgress}/26`
+                ? `A–Z 進度: ${stageProgress}/26`
                 : `目標進度: ${stageProgress}/${config.target}`;
-            ctx.fillText(progressLabel, 355, 30);
+            ctx.fillText(progressLabel, 345, 30);
 
-            // 右側專注能量與休息提示（避開最右側全螢幕按鈕 130px）
+            // 右側專注能量與休息提示
             const rightMargin = 135;
             ctx.textAlign = 'right';
             let hearts = '';
@@ -1033,6 +1265,7 @@
 
                 const config = stages[currentStage - 1];
                 const spawnY = getSpawnStartY();
+                const floorY = getFloorY();
                 const adjustedSpawnRate = Math.max(22, Math.floor(config.spawnRate / globalSpeedMultiplier));
 
                 if (config.mode === 'SINGLE_BAG' || config.mode === 'SINGLE_AZ') {
@@ -1056,6 +1289,17 @@
                     }
                 }
 
+                // 繪製字母落地警戒線（位於鍵盤指示區上方）
+                ctx.save();
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+                ctx.setLineDash([6, 6]);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(32, floorY);
+                ctx.lineTo(canvas.width - 32, floorY);
+                ctx.stroke();
+                ctx.restore();
+
                 const expectedUpper = (getExpectedChar() || '').toUpperCase();
 
                 for (let i = letters.length - 1; i >= 0; i--) {
@@ -1063,14 +1307,13 @@
                     const isPriority = (isPhraseMode(config.mode) && letters[i].char === expectedUpper);
                     letters[i].draw(isPriority);
 
-                    if (letters[i].y > canvas.height - 24) {
+                    if (letters[i].y > floorY) {
                         const missedChar = letters[i].char;
                         letters.splice(i, 1);
                         lives--;
                         playGentleMissSound();
-                        floatingTexts.push(new FloatingFeedback('專注能量 -1，深呼吸再接再厲！', canvas.width / 2, canvas.height - 55, '#fb7185'));
+                        floatingTexts.push(new FloatingFeedback('專注能量 -1，深呼吸再接再厲！', canvas.width / 2, floorY - 24, '#fb7185'));
 
-                        // 若在 A-Z 關卡漏接字母，將該字母放回洗牌袋，確保 A-Z 每個字母都能被完成
                         if (config.mode === 'SINGLE_AZ' && !clearedAZ.has(missedChar)) {
                             charBag.push(missedChar);
                             charBag = createShuffledBag(charBag);
@@ -1083,6 +1326,9 @@
                         }
                     }
                 }
+
+                // 繪製底部互動式鍵盤指示區
+                drawBottomKeyboardGuide(config);
 
                 for (let i = fireworks.length - 1; i >= 0; i--) {
                     fireworks[i].update();
@@ -1213,3 +1459,10 @@
     </script>
 </body>
 </html>
+"""
+
+with open("neon_typing_edu-v3.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print("Saved neon_typing_edu-v3.html successfully, length:", len(html_content))
+

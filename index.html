@@ -1,4 +1,4 @@
-html_content = """<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
@@ -292,11 +292,18 @@ html_content = """<!DOCTYPE html>
         let quoteTimer = 0;
 
         let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let comboPopScale = 1.0;
         let currentStage = 1;
         let lives = 5;
         const maxLives = 5;
         let totalKeystrokes = 0;
         let correctKeystrokes = 0;
+
+        // 實際遊戲計時（僅在 PLAYING 狀態累計，排除暫停與過關畫面）
+        let activePlayMs = 0;
+        let lastFrameTime = performance.now();
 
         let letters = [];
         let fireworks = [];
@@ -482,7 +489,8 @@ html_content = """<!DOCTYPE html>
         }
 
         function playHitSound() {
-            playTone(660, 0.09, 'triangle', 0.1, 0);
+            const pitchBoost = Math.min(220, combo * 6);
+            playTone(640 + pitchBoost, 0.09, 'triangle', 0.1, 0);
         }
 
         function playPhraseCompleteSound() {
@@ -513,12 +521,96 @@ html_content = """<!DOCTYPE html>
         function startActualGame() {
             resizeCanvas();
             score = 0;
+            combo = 0;
+            maxCombo = 0;
+            comboPopScale = 1.0;
             lives = maxLives;
             totalKeystrokes = 0;
             correctKeystrokes = 0;
+            activePlayMs = 0;
+            lastFrameTime = performance.now();
             rotateEncouragementQuote();
             setupStage(selectedStartStage);
             gameState = 'PLAYING';
+        }
+
+        // 計算學員打字速率（CPM 字元/分 & WPM 單字/分）與學習參考分級
+        function getTypingSpeedStats() {
+            const totalSeconds = Math.max(0, Math.floor(activePlayMs / 1000));
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            const durationText = mins > 0 ? `${mins} 分 ${secs} 秒` : `${secs} 秒`;
+
+            if (correctKeystrokes === 0 || activePlayMs < 1000) {
+                return {
+                    cpm: 0,
+                    wpm: 0,
+                    durationText,
+                    tierLabel: '🌱 暖身起步階段',
+                    tierColor: '#94a3b8',
+                    referenceNote: '剛開始熟悉鍵位，多練習幾次就能穩定累積打字速率！'
+                };
+            }
+
+            const minutes = activePlayMs / 60000;
+            const cpm = Math.round(correctKeystrokes / minutes);
+            const wpm = Math.round((correctKeystrokes / 5) / minutes);
+
+            if (cpm < 60) {
+                return {
+                    cpm,
+                    wpm,
+                    durationText,
+                    tierLabel: '🌱 穩健探索級',
+                    tierColor: '#34d399',
+                    referenceNote: '新手參考區間（約 40–60 字元/分）· 先求指法正確，速度自然會逐步提升'
+                };
+            } else if (cpm < 120) {
+                return {
+                    cpm,
+                    wpm,
+                    durationText,
+                    tierLabel: '🌿 基礎流暢級',
+                    tierColor: '#38bdf8',
+                    referenceNote: '初學進階參考（約 60–120 字元/分）· 已能穩定識別常用鍵位並維持節奏'
+                };
+            } else if (cpm < 200) {
+                return {
+                    cpm,
+                    wpm,
+                    durationText,
+                    tierLabel: '⚡ 敏捷熟練級',
+                    tierColor: '#fbbf24',
+                    referenceNote: '日常實用參考（約 120–200 字元/分）· 具備相當流暢的英文輸入手感！'
+                };
+            } else {
+                return {
+                    cpm,
+                    wpm,
+                    durationText,
+                    tierLabel: '🚀 專業疾風級',
+                    tierColor: '#f472b6',
+                    referenceNote: '高階熟練參考（200+ 字元/分）· 反應與盲打速度都達到非常出色的水準！'
+                };
+            }
+        }
+
+        // 增加連擊數並處理連擊里程碑獎勵
+        function incrementCombo(feedbackY = 215) {
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            comboPopScale = 1.32;
+
+            if (combo > 0 && combo % 10 === 0) {
+                const comboBonus = Math.min(50, Math.floor(combo / 10) * 5);
+                score += comboBonus;
+                floatingTexts.push(new FloatingFeedback(`🔥 ${combo} COMBO 達成！連擊獎勵 +${comboBonus}`, canvas.width / 2, feedbackY, '#fbbf24'));
+            }
+        }
+
+        function resetCombo() {
+            combo = 0;
+            comboPopScale = 1.0;
         }
 
         function isPhraseMode(mode) {
@@ -797,6 +889,7 @@ html_content = """<!DOCTYPE html>
 
                 if (hitIndex !== -1) {
                     correctKeystrokes++;
+                    incrementCombo(165);
                     registerKeyPressVisual(visualKey, true);
                     playHitSound();
                     const hitLetter = letters[hitIndex];
@@ -809,6 +902,7 @@ html_content = """<!DOCTYPE html>
                     }
                     handleStageProgressAdvance();
                 } else {
+                    resetCombo();
                     registerKeyPressVisual(visualKey, false);
                     playGentleMissSound();
                 }
@@ -824,6 +918,7 @@ html_content = """<!DOCTYPE html>
                     totalKeystrokes++;
                     if (e.key === ' ' || e.code === 'Space') {
                         correctKeystrokes++;
+                        incrementCombo(245);
                         registerKeyPressVisual(' ', true);
                         playHitSound();
                         score += 5;
@@ -831,6 +926,7 @@ html_content = """<!DOCTYPE html>
                         floatingTexts.push(new FloatingFeedback('SPACE ✓', canvas.width / 2, 225, '#34d399'));
                         ensureTargetLetterOnScreen();
                     } else {
+                        resetCombo();
                         registerKeyPressVisual(visualKey, false);
                         playGentleMissSound();
                         floatingTexts.push(new FloatingFeedback('請按空白鍵 [SPACE]', canvas.width / 2, 225, '#fbbf24'));
@@ -843,6 +939,7 @@ html_content = """<!DOCTYPE html>
 
                 if (key === expected.toUpperCase()) {
                     correctKeystrokes++;
+                    incrementCombo(245);
                     registerKeyPressVisual(visualKey, true);
                     playHitSound();
 
@@ -891,6 +988,7 @@ html_content = """<!DOCTYPE html>
                         ensureTargetLetterOnScreen();
                     }
                 } else {
+                    resetCombo();
                     registerKeyPressVisual(visualKey, false);
                     playGentleMissSound();
                     floatingTexts.push(new FloatingFeedback(`目標字元是「${expected}」哦！`, canvas.width / 2, 225, '#f87171'));
@@ -1032,7 +1130,6 @@ html_content = """<!DOCTYPE html>
             const panelY = kb.top;
             const panelH = kb.height;
 
-            // 找出當前最優先目標按鍵與畫面上所有活躍字母
             let primaryTarget = null;
             const onScreenSet = new Set();
             letters.forEach(l => onScreenSet.add(l.char));
@@ -1041,7 +1138,6 @@ html_content = """<!DOCTYPE html>
                 const exp = getExpectedChar();
                 if (exp) primaryTarget = exp === ' ' ? ' ' : exp.toUpperCase();
             } else if (letters.length > 0) {
-                // 單字母模式：找出離底部最近（y 最大）的字母作為最緊急目標
                 let lowest = letters[0];
                 for (let i = 1; i < letters.length; i++) {
                     if (letters[i].y > lowest.y) lowest = letters[i];
@@ -1050,7 +1146,6 @@ html_content = """<!DOCTYPE html>
             }
 
             ctx.save();
-            // 鍵盤區外框背景
             ctx.fillStyle = 'rgba(10, 16, 32, 0.9)';
             ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
             ctx.lineWidth = 1.5;
@@ -1059,14 +1154,12 @@ html_content = """<!DOCTYPE html>
             ctx.fill();
             ctx.stroke();
 
-            // 頂部指法提示列
             const headerH = 26;
             ctx.fillStyle = '#38bdf8';
             ctx.font = 'bold 12px Noto Sans TC, sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText('⌨️ 鍵盤指法指示', panelX + 16, panelY + 18);
 
-            // 中央顯示當前目標按鍵與建議手指
             ctx.textAlign = 'center';
             if (primaryTarget !== null) {
                 const keyLabel = primaryTarget === ' ' ? 'SPACE 空白鍵' : primaryTarget;
@@ -1085,7 +1178,6 @@ html_content = """<!DOCTYPE html>
             ctx.font = '11px Noto Sans TC, sans-serif';
             ctx.fillText('F / J 定位凸點', panelX + panelW - 16, panelY + 18);
 
-            // 計算按鍵尺寸（共 4 列：Q-P, A-L, Z-., SPACE）
             const innerTop = panelY + headerH + 4;
             const innerH = panelH - headerH - 12;
             const rowGap = 5;
@@ -1114,7 +1206,6 @@ html_content = """<!DOCTYPE html>
                     const isSecondary = (!isPrimary && !isPhraseMode(config.mode) && onScreenSet.has(kChar));
                     const isHomeKey = homeRowKeys.has(kChar);
 
-                    // 按鍵底色與外框
                     if (isPressed) {
                         ctx.fillStyle = pressInfo.correct ? 'rgba(16, 185, 129, 0.45)' : 'rgba(244, 63, 94, 0.45)';
                         ctx.strokeStyle = pressInfo.correct ? '#34d399' : '#fb7185';
@@ -1145,14 +1236,12 @@ html_content = """<!DOCTYPE html>
                     ctx.stroke();
                     ctx.shadowBlur = 0;
 
-                    // 按鍵文字
                     ctx.fillStyle = isPrimary ? '#fef08a' : (isSecondary || isPressed) ? '#ffffff' : isHomeKey ? '#cbd5e1' : '#94a3b8';
                     ctx.font = (isPrimary || isHomeKey) ? 'bold 14px JetBrains Mono, monospace' : '13px JetBrains Mono, monospace';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText(kChar, kx + keyW / 2, ky + keyH / 2 - (kChar === 'F' || kChar === 'J' ? 2 : 0));
 
-                    // F 與 J 基準鍵盲打定位橫槓
                     if (kChar === 'F' || kChar === 'J') {
                         ctx.fillStyle = isPrimary ? '#fbbf24' : '#38bdf8';
                         ctx.fillRect(kx + keyW / 2 - 6, ky + keyH - 5, 12, 2);
@@ -1201,16 +1290,25 @@ html_content = """<!DOCTYPE html>
         }
 
         function drawHUD(config) {
-            // 1. 頂部主狀態列（留出右上角全螢幕按鈕空間）
             ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
             ctx.fillRect(0, 0, canvas.width, 48);
 
             ctx.fillStyle = '#f8fafc';
             ctx.font = 'bold 14px Noto Sans TC, sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(`階段 ${currentStage}/${stages.length}`, 22, 30);
-            ctx.fillText(`分數: ${score}`, 118, 30);
-            ctx.fillText(`準確率: ${getAccuracy()}%`, 220, 30);
+
+            let cursorX = 22;
+            const stageText = `階段 ${currentStage}/${stages.length}`;
+            ctx.fillText(stageText, cursorX, 30);
+            cursorX += ctx.measureText(stageText).width + 20;
+
+            const scoreText = `分數: ${score}`;
+            ctx.fillText(scoreText, cursorX, 30);
+            cursorX += ctx.measureText(scoreText).width + 20;
+
+            const accText = `準確率: ${getAccuracy()}%`;
+            ctx.fillText(accText, cursorX, 30);
+            cursorX += ctx.measureText(accText).width + 20;
 
             const progressLabel = config.mode === 'CITY'
                 ? `城市進度: ${stageProgress}/${config.target}`
@@ -1221,7 +1319,53 @@ html_content = """<!DOCTYPE html>
                 : config.mode === 'SINGLE_AZ'
                 ? `A–Z 進度: ${stageProgress}/26`
                 : `目標進度: ${stageProgress}/${config.target}`;
-            ctx.fillText(progressLabel, 345, 30);
+            ctx.fillText(progressLabel, cursorX, 30);
+            cursorX += ctx.measureText(progressLabel).width + 20;
+
+            // 上方 Combo 連擊數徽章顯示
+            ctx.save();
+            const comboColor = combo >= 30 ? '#f472b6'
+                             : combo >= 15 ? '#fbbf24'
+                             : combo >= 5  ? '#34d399'
+                             : combo >= 1  ? '#38bdf8'
+                             : '#94a3b8';
+            const comboBg = combo >= 30 ? 'rgba(244, 114, 182, 0.18)'
+                          : combo >= 15 ? 'rgba(251, 191, 36, 0.18)'
+                          : combo >= 5  ? 'rgba(52, 211, 153, 0.16)'
+                          : combo >= 1  ? 'rgba(56, 189, 248, 0.16)'
+                          : 'rgba(30, 41, 59, 0.75)';
+            const comboBorder = combo >= 1 ? comboColor : 'rgba(148, 163, 184, 0.3)';
+            const comboIcon = combo >= 30 ? '👑' : combo >= 5 ? '🔥' : '⚡';
+            const comboLabel = `${comboIcon} Combo: ${combo}`;
+
+            ctx.font = 'bold 13px JetBrains Mono, Noto Sans TC, sans-serif';
+            const badgeTextW = ctx.measureText(comboLabel).width;
+            const badgeW = badgeTextW + 22;
+            const badgeH = 26;
+            const badgeCenterX = cursorX + badgeW / 2;
+            const badgeCenterY = 24;
+
+            ctx.translate(badgeCenterX, badgeCenterY);
+            ctx.scale(comboPopScale, comboPopScale);
+
+            if (combo >= 5) {
+                ctx.shadowColor = comboColor;
+                ctx.shadowBlur = 12;
+            }
+            ctx.fillStyle = comboBg;
+            ctx.strokeStyle = comboBorder;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(-badgeW / 2, -badgeH / 2, badgeW, badgeH, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = comboColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(comboLabel, 0, 1);
+            ctx.restore();
 
             // 右側專注能量與休息提示
             const rightMargin = 135;
@@ -1231,13 +1375,14 @@ html_content = """<!DOCTYPE html>
                 hearts += i < lives ? '♥ ' : '♡ ';
             }
             ctx.fillStyle = lives <= 2 ? '#fb7185' : '#38bdf8';
+            ctx.font = 'bold 14px Noto Sans TC, sans-serif';
             ctx.fillText(`專注能量: ${hearts.trim()}`, canvas.width - rightMargin - 85, 30);
 
             ctx.fillStyle = '#94a3b8';
             ctx.font = '12px Noto Sans TC, sans-serif';
             ctx.fillText('[ESC 休息]', canvas.width - rightMargin, 30);
 
-            // 2. 心情關懷鼓勵橫幅
+            // 心情關懷鼓勵橫幅
             const moodInfo = moodProfiles[currentMood];
             ctx.fillStyle = 'rgba(30, 41, 59, 0.76)';
             ctx.fillRect(0, 48, canvas.width, 28);
@@ -1253,12 +1398,153 @@ html_content = """<!DOCTYPE html>
             ctx.fillText(`💬 ${currentQuote}`, canvas.width - 22, 66);
         }
 
+        // 繪製遊戲結束 / 全部通關的學習表現與打字速率結算卡片
+        function drawEndSummaryScreen({ titleText, titleColor, subtitleText, actionText, actionColor }) {
+            const speedStats = getTypingSpeedStats();
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(7, 11, 25, 0.90)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 主標題
+            ctx.fillStyle = titleColor;
+            ctx.font = 'bold 34px Noto Sans TC, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(titleText, cx, cy - 155);
+
+            // 結算統計主面板
+            const cardW = Math.min(canvas.width - 48, 760);
+            const cardH = 228;
+            const cardX = cx - cardW / 2;
+            const cardY = cy - 122;
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(cardX, cardY, cardW, cardH, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            // 面板頂部標籤
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 12px Noto Sans TC, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('📊 本次學習表現與打字速率報告', cardX + 22, cardY + 26);
+
+            ctx.textAlign = 'right';
+            ctx.fillText(`有效練習時間：${speedStats.durationText} ｜ 節奏倍率：${globalSpeedMultiplier.toFixed(1)}x`, cardX + cardW - 22, cardY + 26);
+
+            // 四格數據卡（打字速率、準確率、最高連擊、累積得分）
+            const gap = 12;
+            const innerPad = 20;
+            const boxW = (cardW - innerPad * 2 - gap * 3) / 4;
+            const boxH = 98;
+            const boxY = cardY + 42;
+
+            const metrics = [
+                {
+                    label: '⚡ 平均打字速率',
+                    value: `${speedStats.cpm} 字元/分`,
+                    sub: `約 ${speedStats.wpm} WPM (單字/分)`,
+                    accent: '#22d3ee',
+                    highlight: true
+                },
+                {
+                    label: '🎯 按鍵準確率',
+                    value: `${getAccuracy()}%`,
+                    sub: `正確 ${correctKeystrokes} / 總計 ${totalKeystrokes} 鍵`,
+                    accent: '#34d399',
+                    highlight: false
+                },
+                {
+                    label: '🔥 最高連擊數',
+                    value: `${maxCombo} Combo`,
+                    sub: maxCombo >= 10 ? '達成連擊獎勵加成！' : '持續連擊可獲額外加分',
+                    accent: '#fbbf24',
+                    highlight: false
+                },
+                {
+                    label: '🏆 累積總得分',
+                    value: `${score} 分`,
+                    sub: `抵達第 ${currentStage} 階段`,
+                    accent: '#a78bfa',
+                    highlight: false
+                }
+            ];
+
+            metrics.forEach((m, idx) => {
+                const bx = cardX + innerPad + idx * (boxW + gap);
+                ctx.fillStyle = m.highlight ? 'rgba(34, 211, 238, 0.12)' : 'rgba(30, 41, 59, 0.72)';
+                ctx.strokeStyle = m.highlight ? 'rgba(34, 211, 238, 0.55)' : 'rgba(148, 163, 184, 0.22)';
+                ctx.lineWidth = m.highlight ? 1.8 : 1;
+                ctx.beginPath();
+                ctx.roundRect(bx, boxY, boxW, boxH, 11);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'bold 12px Noto Sans TC, sans-serif';
+                ctx.fillText(m.label, bx + boxW / 2, boxY + 24);
+
+                ctx.fillStyle = m.accent;
+                ctx.font = 'bold 19px JetBrains Mono, Noto Sans TC, sans-serif';
+                ctx.fillText(m.value, bx + boxW / 2, boxY + 55);
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '11px Noto Sans TC, sans-serif';
+                ctx.fillText(m.sub, bx + boxW / 2, boxY + 80);
+            });
+
+            // 速率參考區間說明列
+            const refY = boxY + boxH + 14;
+            const refH = 54;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(cardX + innerPad, refY, cardW - innerPad * 2, refH, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = speedStats.tierColor;
+            ctx.font = 'bold 14px Noto Sans TC, sans-serif';
+            ctx.fillText(`速率參考分級：${speedStats.tierLabel}`, cx, refY + 21);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '12px Noto Sans TC, sans-serif';
+            ctx.fillText(speedStats.referenceNote, cx, refY + 42);
+
+            // 鼓勵結語與返回提示
+            ctx.fillStyle = '#34d399';
+            ctx.font = '16px Noto Sans TC, sans-serif';
+            ctx.fillText(subtitleText, cx, cardY + cardH + 34);
+
+            ctx.fillStyle = actionColor;
+            ctx.font = 'bold 18px Noto Sans TC, sans-serif';
+            ctx.fillText(actionText, cx, cardY + cardH + 72);
+
+            ctx.restore();
+        }
+
         function gameLoop() {
+            const now = performance.now();
+            const dt = Math.min(now - lastFrameTime, 100);
+            lastFrameTime = now;
+
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             if (gameState === 'PLAYING') {
+                activePlayMs += dt;
                 frameCount++;
                 quoteTimer++;
+                if (comboPopScale > 1.0) {
+                    comboPopScale = Math.max(1.0, comboPopScale - 0.03);
+                }
                 if (quoteTimer % 600 === 0) {
                     rotateEncouragementQuote();
                 }
@@ -1311,6 +1597,7 @@ html_content = """<!DOCTYPE html>
                         const missedChar = letters[i].char;
                         letters.splice(i, 1);
                         lives--;
+                        resetCombo();
                         playGentleMissSound();
                         floatingTexts.push(new FloatingFeedback('專注能量 -1，深呼吸再接再厲！', canvas.width / 2, floorY - 24, '#fb7185'));
 
@@ -1382,46 +1669,35 @@ html_content = """<!DOCTYPE html>
                     if (fireworks[i].alpha <= 0) fireworks.splice(i, 1);
                 }
 
+                const speedStats = getTypingSpeedStats();
                 ctx.fillStyle = 'rgba(7, 11, 25, 0.85)';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
                 ctx.fillStyle = '#38bdf8';
                 ctx.font = 'bold 38px Noto Sans TC, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(`🎉 第 ${currentStage} 階段學習達成！`, canvas.width / 2, canvas.height / 2 - 58);
+                ctx.fillText(`🎉 第 ${currentStage} 階段學習達成！`, canvas.width / 2, canvas.height / 2 - 64);
 
                 ctx.fillStyle = '#e2e8f0';
-                ctx.font = '19px Noto Sans TC, sans-serif';
-                ctx.fillText(`目前得分：${score} 分 ｜ 平均準確率：${getAccuracy()}%`, canvas.width / 2, canvas.height / 2 - 5);
+                ctx.font = '18px Noto Sans TC, sans-serif';
+                ctx.fillText(`目前得分：${score} 分 ｜ 速率：${speedStats.cpm} 字元/分 (${speedStats.wpm} WPM) ｜ 準確率：${getAccuracy()}% ｜ 最高連擊：${maxCombo} Combo`, canvas.width / 2, canvas.height / 2 - 10);
 
                 ctx.fillStyle = '#34d399';
                 ctx.font = '17px Noto Sans TC, sans-serif';
-                ctx.fillText(`下一關預告：${stages[currentStage].title}`, canvas.width / 2, canvas.height / 2 + 38);
+                ctx.fillText(`下一關預告：${stages[currentStage].title}`, canvas.width / 2, canvas.height / 2 + 36);
 
                 ctx.fillStyle = '#fbbf24';
                 ctx.font = 'bold 18px Noto Sans TC, sans-serif';
-                ctx.fillText('按 [Enter] 或 [空白鍵] 進入下一階段', canvas.width / 2, canvas.height / 2 + 90);
+                ctx.fillText('按 [Enter] 或 [空白鍵] 進入下一階段', canvas.width / 2, canvas.height / 2 + 88);
             }
             else if (gameState === 'GAME_OVER') {
-                ctx.fillStyle = 'rgba(7, 11, 25, 0.9)';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                ctx.fillStyle = '#fb7185';
-                ctx.font = 'bold 36px Noto Sans TC, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('專注能量用完囉，先休息一下吧！', canvas.width / 2, canvas.height / 2 - 58);
-
-                ctx.fillStyle = '#e2e8f0';
-                ctx.font = '19px Noto Sans TC, sans-serif';
-                ctx.fillText(`本次累積得分：${score} 分 ｜ 按鍵準確率：${getAccuracy()}%`, canvas.width / 2, canvas.height / 2 - 5);
-
-                ctx.fillStyle = '#34d399';
-                ctx.font = '16px Noto Sans TC, sans-serif';
-                ctx.fillText('每一次練習都在累積肌肉記憶，下次一定會更順手！', canvas.width / 2, canvas.height / 2 + 38);
-
-                ctx.fillStyle = '#38bdf8';
-                ctx.font = 'bold 18px Noto Sans TC, sans-serif';
-                ctx.fillText('按 [Enter] 返回首頁重新調整心情節奏', canvas.width / 2, canvas.height / 2 + 90);
+                drawEndSummaryScreen({
+                    titleText: '專注能量用完囉，先休息一下吧！',
+                    titleColor: '#fb7185',
+                    subtitleText: '每一次練習都在累積手指肌肉記憶，下次一定會更順手！',
+                    actionText: '按 [Enter] 返回首頁重新調整心情節奏',
+                    actionColor: '#38bdf8'
+                });
             }
             else if (gameState === 'VICTORY') {
                 for (let i = fireworks.length - 1; i >= 0; i--) {
@@ -1430,25 +1706,13 @@ html_content = """<!DOCTYPE html>
                     if (fireworks[i].alpha <= 0) fireworks.splice(i, 1);
                 }
 
-                ctx.fillStyle = 'rgba(7, 11, 25, 0.85)';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                ctx.fillStyle = '#fbbf24';
-                ctx.font = 'bold 38px Noto Sans TC, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('🏆 恭喜完成所有教育與城市關卡！', canvas.width / 2, canvas.height / 2 - 58);
-
-                ctx.fillStyle = '#f8fafc';
-                ctx.font = '19px Noto Sans TC, sans-serif';
-                ctx.fillText(`總得分：${score} 分 ｜ 整體打字準確率：${getAccuracy()}%`, canvas.width / 2, canvas.height / 2 - 5);
-
-                ctx.fillStyle = '#34d399';
-                ctx.font = '17px Noto Sans TC, sans-serif';
-                ctx.fillText('你已經成功掌握 A–Z 全字母、世界城市與完整勵志英文句子！', canvas.width / 2, canvas.height / 2 + 38);
-
-                ctx.fillStyle = '#38bdf8';
-                ctx.font = 'bold 18px Noto Sans TC, sans-serif';
-                ctx.fillText('按 [Enter] 返回首頁', canvas.width / 2, canvas.height / 2 + 90);
+                drawEndSummaryScreen({
+                    titleText: '🏆 恭喜完成所有教育與城市關卡！',
+                    titleColor: '#fbbf24',
+                    subtitleText: '你已經成功掌握 A–Z 全字母、世界城市與完整勵志英文句子！',
+                    actionText: '按 [Enter] 返回首頁',
+                    actionColor: '#38bdf8'
+                });
             }
 
             requestAnimationFrame(gameLoop);
@@ -1459,10 +1723,3 @@ html_content = """<!DOCTYPE html>
     </script>
 </body>
 </html>
-"""
-
-with open("neon_typing_edu-v3.html", "w", encoding="utf-8") as f:
-    f.write(html_content)
-
-print("Saved neon_typing_edu-v3.html successfully, length:", len(html_content))
-

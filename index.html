@@ -37,6 +37,28 @@
             backdrop-filter: blur(14px);
             border: 1px solid rgba(56, 189, 248, 0.24);
         }
+        .rule-card {
+            background: rgba(9, 15, 30, 0.68);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+        .rule-card:hover {
+            background: rgba(15, 23, 42, 0.88);
+            border-color: rgba(56, 189, 248, 0.42);
+        }
+        .key-cap {
+            display: inline-block;
+            padding: 1px 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            color: #e0f2fe;
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-bottom-width: 2px;
+            border-radius: 4px;
+            line-height: 1.4;
+        }
         .mood-card {
             transition: all 0.2s ease;
             border: 2px solid rgba(148, 163, 184, 0.22);
@@ -63,6 +85,20 @@
             background: rgba(14, 165, 233, 0.25);
             color: #e0f2fe;
         }
+        /* 自訂細緻深色捲軸（小螢幕檢視首頁規則時不顯突兀） */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.6);
+        }
     </style>
 </head>
 <body class="relative w-screen h-screen overflow-hidden">
@@ -81,31 +117,166 @@
             <span id="fullscreen-label">全螢幕模式</span>
         </button>
 
-        <!-- 1. 開始畫面 -->
-        <div id="screen-start" class="absolute inset-0 flex flex-col items-center justify-center p-6 sm:p-10 text-center z-20">
-            <div class="inline-block mb-4 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-semibold tracking-widest uppercase">
-                Full-Screen · World Cities · A–Z Mastery · Mindful Learning
-            </div>
-            <h1 class="neon-title text-4xl sm:text-6xl font-black text-white tracking-wider mb-5">
-                霓虹字母雨大作戰
-            </h1>
-            <p class="text-slate-300 text-base sm:text-xl max-w-2xl mb-9 leading-relaxed">
-                支援<span class="text-sky-400 font-bold">全螢幕沉浸體驗</span>、<span class="text-amber-300 font-bold">A–Z 全字母完整出現</span>、<br class="hidden sm:inline">
-                <span class="text-cyan-300 font-bold">世界城市探索關卡</span>與<span class="text-emerald-400 font-bold">學員心情自適應節奏</span>！
-            </p>
-            <button id="btn-start" class="neon-btn px-12 py-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-lg sm:text-xl rounded-xl tracking-wider cursor-pointer">
-                開始學習之旅
-            </button>
-            <div class="mt-8 text-xs sm:text-sm text-slate-400">
-                建議使用桌機鍵盤遊玩以獲得最佳體驗
-            </div>
-            <div class="mt-2 text-xs text-slate-500">
-                畫面下方附即時鍵盤指法指示 · 5 顆專注能量容錯 · 隨時按 ESC 進入正念深呼吸暫停
+        <!-- 1. 開始畫面（含完整遊戲規則與操作說明） -->
+        <div id="screen-start" class="absolute inset-0 flex flex-col items-center px-4 sm:px-8 pt-14 pb-10 text-center z-20 overflow-y-auto custom-scroll">
+            <div class="w-full max-w-5xl mx-auto my-auto flex flex-col items-center">
+                <!-- 主標題與簡介 -->
+                <div class="inline-block mb-3 px-4 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-semibold tracking-widest uppercase">
+                    Full-Screen · World Cities · A–Z Mastery · Mindful Learning
+                </div>
+                <h1 class="neon-title text-3xl sm:text-5xl font-black text-white tracking-wider mb-3">
+                    霓虹字母雨大作戰
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base max-w-2xl mb-5 leading-relaxed">
+                    支援<span class="text-sky-400 font-bold">全螢幕沉浸體驗</span>、<span class="text-amber-300 font-bold">A–Z 全字母完整出現</span>、<span class="text-cyan-300 font-bold">世界城市探索關卡</span>與<span class="text-emerald-400 font-bold">學員心情自適應節奏</span>！
+                </p>
+
+                <!-- 主要按鈕列 -->
+                <div class="flex flex-wrap items-center justify-center gap-3 mb-2">
+                    <button id="btn-start" type="button" class="neon-btn px-10 py-3.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-base sm:text-lg rounded-xl tracking-wider cursor-pointer">
+                        開始學習之旅
+                    </button>
+                    <button id="btn-scroll-rules" type="button" class="px-5 py-3.5 rounded-xl glass-panel text-sky-300 hover:text-white hover:border-sky-400 font-semibold text-sm transition cursor-pointer flex items-center gap-1.5">
+                        <span>📖</span>
+                        <span>查看規則與說明</span>
+                    </button>
+                </div>
+                <div class="text-xs text-slate-400 mb-6">
+                    建議使用桌機實體鍵盤遊玩以獲得最佳體驗 · 隨時按 <span class="key-cap">ESC</span> 進入正念深呼吸暫停
+                </div>
+
+                <!-- 完整英打遊戲規則與說明面板 -->
+                <section id="rules-section" class="w-full glass-panel rounded-2xl p-5 sm:p-6 text-left border border-sky-500/30 shadow-[0_0_40px_rgba(14,165,233,0.12)]">
+                    <!-- 面板標題列 -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-700/70">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-sky-300 flex items-center gap-2">
+                                <span>📘</span>
+                                <span>遊戲規則與完整操作說明</span>
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-0.5">快速掌握玩法、六大關卡、連擊計分與打字速率參考標準</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                            <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300">互動鍵盤指法輔助</span>
+                            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">按錯鍵不扣能量</span>
+                            <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300">結算 CPM / WPM</span>
+                        </div>
+                    </div>
+
+                    <!-- 四大規則核心卡片 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+                        <!-- 卡片 1：基本玩法與操作 -->
+                        <div class="rule-card rounded-xl p-4">
+                            <div class="font-bold text-sky-300 text-sm mb-2.5 flex items-center gap-1.5">
+                                <span>🎮</span>
+                                <span>基本玩法與鍵盤操作</span>
+                            </div>
+                            <ul class="space-y-2 list-disc list-inside marker:text-sky-400">
+                                <li><span class="text-white font-semibold">單字母關卡（階段 1–2）</span>：敲擊畫面上出現的對應字母即可消除；若同時有重複字母，優先消除<span class="text-sky-300">最接近底部警戒線</span>的方塊。</li>
+                                <li><span class="text-white font-semibold">拼字與句子關卡（階段 3–6）</span>：依看板順序消除標記 <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/60 text-amber-300 font-mono text-[11px] font-bold">NEXT</span> 金色外框的目標字母；空白處按 <span class="key-cap">Space</span>，階段 6 句尾請輸入句點 <span class="key-cap">.</span>。</li>
+                                <li><span class="text-white font-semibold">即時指法指示區</span>：畫面下方鍵盤會亮起目標按鍵與建議手指，並標示 <span class="key-cap">F</span> / <span class="key-cap">J</span> 定位鍵；按對閃綠光、按錯閃紅光。</li>
+                            </ul>
+                        </div>
+
+                        <!-- 卡片 2：六階段學習關卡 -->
+                        <div class="rule-card rounded-xl p-4">
+                            <div class="font-bold text-cyan-300 text-sm mb-2.5 flex items-center gap-1.5">
+                                <span>🗺️</span>
+                                <span>六階段漸進學習關卡</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[12px]">
+                                <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/75 border border-slate-700/70">
+                                    <span class="text-sky-300 font-bold">階段 1</span> 基準鍵暖身
+                                    <div class="text-slate-400 text-[11px]">ASDF / JKL · 目標 14 個</div>
+                                </div>
+                                <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/75 border border-slate-700/70">
+                                    <span class="text-cyan-300 font-bold">階段 2</span> A–Z 全制霸
+                                    <div class="text-slate-400 text-[11px]">26 字母洗牌全出現 · 26 個</div>
+                                </div>
+                                <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/75 border border-slate-700/70">
+                                    <span class="text-teal-300 font-bold">階段 3</span> 亞太城市巡禮
+                                    <div class="text-slate-400 text-[11px]">TAIPEI、TOKYO 等 · 4 座</div>
+                                </div>
+                                <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/75 border border-slate-700/70">
+                                    <span class="text-indigo-300 font-bold">階段 4</span> 歐美世界名城
+                                    <div class="text-slate-400 text-[11px]">含 Q/X/Z/空白鍵 · 4 座</div>
+                                </div>
+                                <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/75 border border-slate-700/70">
+                                    <span class="text-emerald-300 font-bold">階段 5</span> 正向心理單字
+                                    <div class="text-slate-400 text-[11px]">FOCUS、BRAVE 等 · 4 字</div>
+                                </div>
+                                <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/75 border border-slate-700/70">
+                                    <span class="text-amber-300 font-bold">階段 6</span> 完整勵志句子
+                                    <div class="text-slate-400 text-[11px]">含空白與句點 . · 2 句</div>
+                                </div>
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-2">※ 點擊「開始學習之旅」後，可在心情檢核頁自由點選任一階段出發。</div>
+                        </div>
+
+                        <!-- 卡片 3：計分、Combo 與里程碑獎勵 -->
+                        <div class="rule-card rounded-xl p-4">
+                            <div class="font-bold text-amber-300 text-sm mb-2.5 flex items-center gap-1.5">
+                                <span>🔥</span>
+                                <span>計分規則與 Combo 連擊獎勵</span>
+                            </div>
+                            <ul class="space-y-2 list-disc list-inside marker:text-amber-400">
+                                <li><span class="text-white font-semibold">基礎加分</span>：正確消除字母 <span class="text-emerald-300 font-bold">+10 分</span>、正確空白鍵 <span class="text-emerald-300 font-bold">+5 分</span>、完成整個城市／單字／句子額外 <span class="text-amber-300 font-bold">+50 分</span>。</li>
+                                <li><span class="text-white font-semibold">里程碑獎勵</span>：每達成 <span class="text-amber-300 font-bold">10 的倍數連擊</span>（10、20、30…）額外加分 <span class="text-amber-300 font-bold">+5～+50 分</span>（單次上限 +50）；按錯鍵或方塊落地會歸零 Combo。</li>
+                                <li>
+                                    <span class="text-white font-semibold">連擊徽章變色與音效</span>（音效隨連擊微升音高）：
+                                    <div class="flex flex-wrap gap-1.5 mt-1.5 text-[11px] font-mono">
+                                        <span class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/50 text-sky-300">⚡ 1+ 藍</span>
+                                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/50 text-emerald-300">🔥 5+ 綠</span>
+                                        <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/50 text-amber-300">🔥 15+ 金</span>
+                                        <span class="px-2 py-0.5 rounded bg-pink-500/15 border border-pink-400/50 text-pink-300">👑 30+ 粉紫</span>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- 卡片 4：專注能量、心情節奏與暫停 -->
+                        <div class="rule-card rounded-xl p-4">
+                            <div class="font-bold text-emerald-300 text-sm mb-2.5 flex items-center gap-1.5">
+                                <span>♥</span>
+                                <span>專注能量、心情節奏與正念暫停</span>
+                            </div>
+                            <ul class="space-y-2 list-disc list-inside marker:text-emerald-400">
+                                <li><span class="text-white font-semibold">5 顆專注能量容錯</span>：只有方塊落超過底部警戒線才會扣除 1 顆；<span class="text-emerald-300 font-semibold">純粹按錯鍵不會扣能量</span>，安心建立肌肉記憶。</li>
+                                <li><span class="text-white font-semibold">A–Z 補漏機制</span>：在階段 2 若漏掉尚未點亮的字母，系統會重新放回題庫洗牌，確保 26 個字母都完整練習到。</li>
+                                <li><span class="text-white font-semibold">自適應節奏</span>：開始前依心情選擇 <span class="text-emerald-300">0.7x 放鬆</span>、<span class="text-sky-300">1.0x 平穩</span> 或 <span class="text-amber-300">1.3x 挑戰</span>，也可用滑桿微調 <span class="text-slate-200 font-mono">0.5x–2.0x</span>。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 底部：打字速率參考分級與快捷鍵列 -->
+                    <div class="mt-4 pt-4 border-t border-slate-700/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span class="text-slate-300 font-bold mr-1">⚡ 結算打字速率參考：</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/30 text-emerald-300">🌱 穩健探索 &lt;60 字元/分</span>
+                            <span class="px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-400/30 text-sky-300">🌿 基礎流暢 60–119</span>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-400/30 text-amber-300">⚡ 敏捷熟練 120–199</span>
+                            <span class="px-2 py-0.5 rounded-md bg-pink-500/10 border border-pink-400/30 text-pink-300">🚀 專業疾風 200+</span>
+                            <span class="text-slate-400 ml-1">（同步換算 WPM，排除暫停時間）</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 shrink-0">
+                            <span><span class="key-cap">ESC</span> 暫停／繼續</span>
+                            <span><span class="key-cap">Enter</span> 過關／返回</span>
+                            <span><span class="key-cap">⛶</span> 全螢幕</span>
+                        </div>
+                    </div>
+
+                    <!-- 閱讀完規則後的快速開始按鈕 -->
+                    <div class="mt-5 flex justify-center">
+                        <button id="btn-start-bottom" type="button" class="neon-btn px-9 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm sm:text-base rounded-xl tracking-wider cursor-pointer">
+                            我了解規則了，進入心情檢核與選關 →
+                        </button>
+                    </div>
+                </section>
             </div>
         </div>
 
         <!-- 2. 學員心情檢核與六階段關卡設定畫面 -->
-        <div id="screen-ready" class="absolute inset-0 hidden flex-col items-center justify-center px-6 py-6 text-center z-20 bg-[#070b19]/92 backdrop-blur-md overflow-y-auto">
+        <div id="screen-ready" class="absolute inset-0 hidden flex-col items-center justify-center px-6 py-6 text-center z-20 bg-[#070b19]/92 backdrop-blur-md overflow-y-auto custom-scroll">
             <h2 class="text-2xl sm:text-3xl font-bold text-sky-400 mb-1">今日學習心情檢核</h2>
             <p class="text-slate-400 text-xs sm:text-sm mb-5">選擇你現在的心情狀態，系統將自動調整落下節奏與專屬鼓勵語</p>
 
@@ -170,9 +341,14 @@
                 <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full accent-sky-400 cursor-pointer">
             </div>
 
-            <button id="btn-launch" class="neon-btn px-11 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base sm:text-lg rounded-xl tracking-wider cursor-pointer">
-                進入第 1 階段
-            </button>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="btn-back-home" type="button" class="px-6 py-3.5 rounded-xl glass-panel text-slate-300 hover:text-white hover:border-sky-400 font-semibold text-sm sm:text-base transition cursor-pointer">
+                    ← 返回首頁查看規則
+                </button>
+                <button id="btn-launch" type="button" class="neon-btn px-11 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base sm:text-lg rounded-xl tracking-wider cursor-pointer">
+                    進入第 1 階段
+                </button>
+            </div>
         </div>
 
         <!-- 全螢幕遊戲主畫布 -->
@@ -186,6 +362,10 @@
         const screenStart = document.getElementById('screen-start');
         const screenReady = document.getElementById('screen-ready');
         const btnStart = document.getElementById('btn-start');
+        const btnStartBottom = document.getElementById('btn-start-bottom');
+        const btnScrollRules = document.getElementById('btn-scroll-rules');
+        const btnBackHome = document.getElementById('btn-back-home');
+        const rulesSection = document.getElementById('rules-section');
         const btnLaunch = document.getElementById('btn-launch');
         const btnFullscreen = document.getElementById('btn-fullscreen');
         const fullscreenLabel = document.getElementById('fullscreen-label');
@@ -503,12 +683,24 @@
             playTone(220, 0.14, 'sine', 0.08, 0);
         }
 
-        btnStart.addEventListener('click', () => {
+        function goToReadyScreen() {
             playBeepSound();
             screenStart.classList.add('hidden');
             screenReady.classList.remove('hidden');
             screenReady.classList.add('flex');
+            screenReady.scrollTop = 0;
             gameState = 'READY';
+        }
+
+        btnStart.addEventListener('click', goToReadyScreen);
+        btnStartBottom.addEventListener('click', goToReadyScreen);
+
+        btnScrollRules.addEventListener('click', () => {
+            rulesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        btnBackHome.addEventListener('click', () => {
+            resetToStart();
         });
 
         btnLaunch.addEventListener('click', () => {
@@ -998,6 +1190,7 @@
 
         function resetToStart() {
             screenStart.classList.remove('hidden');
+            screenStart.scrollTop = 0;
             screenReady.classList.add('hidden');
             screenReady.classList.remove('flex');
             gameState = 'START';
